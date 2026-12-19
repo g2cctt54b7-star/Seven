@@ -76,6 +76,7 @@ svg{display:block}
  <div class="panel">
   <div id="codeBox"><p class="lab" style="text-align:center;margin:0 0 8px!important">房號</p><div id="code">····</div></div>
   <h2 id="rStat" style="text-align:center">等對方加入</h2>
+  <p class="lab" id="rNet" style="text-align:center;margin:-8px 0 0!important"></p>
   <button id="bCopy">複製邀請連結</button>
   <div id="opts" style="display:grid;gap:14px">
    <p class="lab">難度</p><div class="seg" id="diffs"></div>
@@ -413,8 +414,8 @@ $('bNext').onclick=()=>S.no>=PICS?finale():guest()||startRound();
 const seg=(id,list,key)=>{$(id).innerHTML=list.map(([v,n])=>`<button data-v="${v}">${n}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){S[key]=key==='diff'?+v:v;segUI();net({t:'room'})}}};
 const segUI=()=>{for(const[i,k]of[['diffs','diff'],['cats','cat'],['peeks','peek']])document.querySelectorAll(`#${i} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(S[k])))};
 seg('diffs',DIFF,'diff');seg('cats',CATS.map(c=>[c,c]),'cat');seg('peeks',PEEKS,'peek');segUI();
-function room(){S.phase='room';scr('room');const on=S.mode==='online',h=!on||S.host;$('codeBox').hidden=!on;$('bCopy').hidden=!on||!S.host||S.up;$('opts').hidden=!h;$('bStart').hidden=!h;$('bStart').disabled=on&&!S.up;
- $('code').textContent=S.code||'····';$('rStat').textContent=!on?'輪流畫，每人兩分鐘':S.up?(S.host?'對方到了，可以開始':'已連線，等房主開始'):S.host?(S.code?'等對方加入':'正在開房間…'):'正在找房間…'}
+function room(){S.phase='room';scr('room');const on=S.mode==='online',h=!on||S.host;$('codeBox').hidden=$('rNet').hidden=!on;$('bCopy').hidden=!on||!S.host||S.up;$('opts').hidden=!h;$('bStart').hidden=!h;$('bStart').disabled=on&&!S.up;
+ $('code').textContent=S.code||'····';$('rStat').textContent=!on?'輪流畫，每人兩分鐘':S.up?(S.host?'對方到了，可以開始':'已連線，等房主開始'):S.host?(S.code?'等對方加入，請停在這個畫面':'正在開房間…'):'正在找房間…請房主把遊戲畫面開著'}
 $('bStart').onclick=()=>{S.own=$('tIn').value.split(/[、，,\n]/).map(t=>t.trim().slice(0,24)).filter(Boolean);$('tIn').value='';S.no=0;S.game++;auto();startRound()};
 $('bTurn').onclick=()=>{S.mode='turn';S.host=true;room()};
 $('bLeave').onclick=()=>{bye();S.mode='';S.phase='home';S.round=0;scr('home')};
@@ -424,28 +425,63 @@ $('bCopy').onclick=async()=>{const u=location.href.split('#')[0]+'#'+S.code;try{
 const PRE='yi-ren-yi-ban-v1-';let peer=null,conn=null,seen=0,retry=null,quit=false;
 let cid;try{cid=sessionStorage.getItem('half-cid')||Math.random().toString(36).slice(2);sessionStorage.setItem('half-cid',cid)}catch{cid=Math.random().toString(36).slice(2)}
 function net(m){if(S.mode==='online'&&conn&&conn.open)try{conn.send(m)}catch{}}
-const lib=()=>window.Peer?Promise.resolve():['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject());
+const load=us=>us.reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject());
+const cdn=x=>['https://cdn.jsdelivr.net/npm/'+x,'https://unpkg.com/'+x];
+const lib=()=>window.Peer?Promise.resolve():load(cdn('peerjs@1.5.5/dist/peerjs.min.js'));
+const mlib=()=>window.mqtt?Promise.resolve():load(cdn('mqtt@5.17.0/dist/mqtt.min.js'));
+
+/* 備援：直連被網路擋住時，改由公用 MQTT 中繼站轉送 */
+const BROK=window.__brok||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://mqtt.eclipseprojects.io:443/mqtt'],TOP='yi-ren-yi-ban/v2/';
+class Via{constructor(cl,to,me){this.cl=cl;this.to=to;this.me=me;this.open=true;this.h={};this.part={}}
+ on(e,f){this.h[e]=f}fire(e,x){this.h[e]&&this.h[e](x)}
+ send(m){if(!this.open)return;const j=JSON.stringify(m),N=40000,n=Math.ceil(j.length/N),id=Math.random().toString(36).slice(2,8);for(let k=0;k<n;k++)this.cl.publish(this.to,JSON.stringify({f:this.me,q:[id,k,n],d:j.slice(k*N,k*N+N)}))}
+ take(e){const[id,k,n]=e.q;let j=e.d;if(n>1){const a=this.part[id]=this.part[id]||[];a[k]=e.d;if(a.filter(x=>x!==undefined).length<n)return;delete this.part[id];j=a.join('')}let m;try{m=JSON.parse(j)}catch{return}this.fire('data',m)}
+ close(){if(this.open){this.open=false;this.fire('close')}}}
+const ICE={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},{urls:['turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
+let rel=null;
+setInterval(()=>{if(S.phase!=='room'||S.mode!=='online')return;$('rNet').textContent=S.up?(conn instanceof Via?'透過中繼站連線':'兩台裝置直接連線'):`房間伺服器${peer&&peer.open?'已連上':'連線中'}，中繼站 ${rel?rel.cls.filter(c=>c.ready).length:0}/${BROK.length}`},500);
+function relStop(){const r=rel;rel=null;if(r){clearInterval(r.iv);r.cls.forEach(c=>setTimeout(()=>c.end(true),300))}}
+const brokers=(r,topic,onMsg,onUp)=>BROK.forEach(u=>{const cl=mqtt.connect(u,{reconnectPeriod:2000,connectTimeout:8000,keepalive:20,clean:true});r.cls.push(cl);cl.on('error',()=>{});
+ cl.on('connect',()=>cl.subscribe(topic,e=>{if(!e&&r===rel){cl.ready=true;onUp&&onUp(cl)}}));cl.on('close',()=>{cl.ready=false;r.via.forEach(v=>v.cl===cl&&v.close())});
+ cl.on('message',(t,b)=>{if(r!==rel)return;let e;try{e=JSON.parse(b.toString())}catch{return}if(e&&e.f)onMsg(cl,e)})});
+async function relHost(code){relStop();const r=rel={cls:[],via:new Map()};try{await mlib()}catch{return}if(r!==rel)return;
+ brokers(r,TOP+code+'/h',(cl,e)=>{const k=e.f+BROK.indexOf(cl.options.href)+r.cls.indexOf(cl);let v=r.via.get(k);
+  if(e.a==='hi'){if(!v||!v.open){v=new Via(cl,TOP+code+'/g/'+e.f,'h');r.via.set(k,v);accept(v)}cl.publish(v.to,JSON.stringify({f:'h',a:'ok'}));return}
+  if(v&&v.open&&e.q)v.take(e)},()=>{r.up=true})}
+async function relJoin(code){if(rel)return;const r=rel={cls:[],via:new Map()};try{await mlib()}catch{if(r===rel)rel=null;return}if(r!==rel)return;
+ const me=cid+Math.random().toString(36).slice(2,7),hi=()=>r.won||r.cls.forEach(c=>c.ready&&c.publish(TOP+code+'/h',JSON.stringify({f:me,a:'hi'})));
+ brokers(r,TOP+code+'/g/'+me,(cl,e)=>{if(e.a==='ok'){if(r.won||conn)return;r.won=new Via(cl,TOP+code+'/h',me);r.via.set(me,r.won);clearInterval(r.iv);clearTimeout(retry);const p=peer;peer=null;if(p)p.destroy();use(r.won);return}
+  if(e.q&&r.won&&r.won.cl===cl)r.won.take(e)},hi);r.iv=setInterval(hi,1500)}
+function use(c){conn=c;S.joined=true;seen=Date.now();c.on('data',m=>{if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false);if(!quit){clearTimeout(retry);retry=setTimeout(()=>dial(0),800)}}});c.send({t:'hello',cid});setUp(true)}
 function noNet(){if(window.claude||!window.RTCPeerConnection){info('兩支手機連線要用網頁版','這個預覽頁不允許裝置互相連線。把 draw.html 放到 GitHub Pages 後，從那個網址打開就能開房間。現在可以先用「同一台裝置輪流畫」試玩。');return true}return false}
-function bye(){quit=true;clearTimeout(retry);net({t:'bye'});const p=peer;peer=null;conn=null;S.up=false;S.code='';$('off').hidden=true;setTimeout(()=>p&&p.destroy(),200)}
+function bye(){quit=true;clearTimeout(retry);net({t:'bye'});const p=peer;peer=null;conn=null;S.up=false;S.code='';$('off').hidden=true;setTimeout(()=>p&&p.destroy(),200);relStop()}
 function setUp(v){S.up=v;$('off').hidden=v||quit||S.phase==='room';if(S.phase==='room')room()}
-async function host(){if(noNet())return;quit=false;S.mode='online';S.host=true;S.code='';S.round=0;room();try{await lib()}catch{bye();scr('home');return toast('載入連線元件失敗，請檢查網路')}open()}
-function open(){const code=String(1000+Math.random()*9000|0),p=peer=new Peer(PRE+code);
- p.on('open',()=>{if(p!==peer)return;S.code=code;if(S.phase==='room')room()});
- p.on('connection',c=>{c.on('data',m=>{if(m.t==='hello'){if(conn&&conn!==c&&conn.open&&Date.now()-seen<8000&&m.cid!==S.gid){c.send({t:'full'});setTimeout(()=>c.close(),500);return}
-    const old=conn;conn=c;S.gid=m.cid;if(old&&old!==c)old.close();seen=Date.now();setUp(true);sync();if(S.phase==='room')note(660,0,.5);return}
-   if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false)}})});
+async function host(){if(noNet())return;quit=false;S.mode='online';S.host=true;S.code='';S.round=0;room();try{await lib()}catch{}open()}
+function accept(c){c.on('data',m=>{if(m.t==='hello'){if(conn&&conn!==c&&conn.open&&Date.now()-seen<8000&&m.cid!==S.gid){c.send({t:'full'});setTimeout(()=>c.close(),500);return}
+   const old=conn;conn=c;S.gid=m.cid;if(old&&old!==c)old.close();seen=Date.now();setUp(true);sync();if(S.phase==='room')note(660,0,.5);return}
+  if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false)}})}
+function open(keep){const code=keep||String(1000+Math.random()*9000|0),show=()=>{if(!S.code&&!quit){S.code=code;if(S.phase==='room')room()}};
+ if(!keep)relHost(code);if(!window.Peer){setTimeout(()=>{if(rel&&rel.up)show();else if(!S.code&&!quit){bye();scr('home');toast('開房間失敗，請檢查網路再試一次')}},5000);return}
+ const p=peer=new Peer(PRE+code,ICE);
+ if(!keep)setTimeout(()=>{if(p===peer&&rel&&rel.up)show()},6000);
+ p.on('open',()=>{if(p===peer)show()});p.on('connection',accept);
  p.on('disconnected',()=>setTimeout(()=>{if(p===peer&&!p.destroyed&&p.disconnected)p.reconnect()},1500));
- p.on('error',e=>{if(p!==peer)return;if(e.type==='unavailable-id'&&!S.code){p.destroy();open()}else if(!S.code){bye();scr('home');toast('開房間失敗，請檢查網路再試一次')}})}
-async function join(code){if(noNet())return;quit=false;S.mode='online';S.host=false;S.code=code;S.round=0;room();try{await lib()}catch{bye();scr('home');return toast('載入連線元件失敗，請檢查網路')}dial(0)}
-function dial(n){if(quit)return;clearTimeout(retry);const again=()=>{clearTimeout(retry);if(!quit)retry=setTimeout(()=>dial(n+1),1500)};
- if(peer)peer.destroy();conn=null;const p=peer=new Peer();let ok=false;
+ p.on('error',e=>{if(p!==peer)return;if(e.type==='unavailable-id'&&!S.code){p.destroy();open()}else if(!S.code)setTimeout(()=>{if(p!==peer||S.code)return;if(rel&&rel.up)show();else{bye();scr('home');toast('開房間失敗，請檢查網路再試一次')}},5000)})}
+async function join(code){if(noNet())return;quit=false;S.mode='online';S.host=false;S.code=code;S.round=0;room();try{await lib()}catch{}if(!quit)dial(0)}
+function dial(n){if(quit||conn)return;clearTimeout(retry);if(rel&&rel.won)relStop();setTimeout(()=>{if(!quit&&!conn&&!S.host&&S.mode==='online')relJoin(S.code)},2000);const again=()=>{clearTimeout(retry);if(!quit)retry=setTimeout(()=>dial(n+1),1500)};
+ if(peer)peer.destroy();if(!window.Peer)return again();const p=peer=new Peer(ICE);let ok=false;
  const to=setTimeout(()=>{if(p===peer&&!ok)fail()},12000);
- const fail=()=>{clearTimeout(to);if(p!==peer||quit)return;if(!S.joined&&n>=2){bye();S.phase='home';scr('home');info('找不到房間','請確認房號，並請對方停在房間畫面。如果房號沒錯還是連不上，兩個人都改用 Wi-Fi 再試一次。')}else again()};
+ const fail=()=>{clearTimeout(to);if(p!==peer||quit)return;if(!S.joined&&Date.now()-S.t0>90000){bye();S.phase='home';scr('home');info('找不到房間','請確認房號，並請房主把遊戲畫面開著，不要切到別的 App。房主重新開一個房間再試一次也可以。')}else again()};
  p.on('open',()=>{if(p!==peer)return;const c=p.connect(PRE+S.code,{reliable:true});
-  c.on('open',()=>{if(p!==peer)return;ok=true;clearTimeout(to);conn=c;S.joined=true;seen=Date.now();c.send({t:'hello',cid});setUp(true)});
-  c.on('data',m=>{if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false);again()}})});
+  c.on('open',()=>{if(p!==peer||conn){c.close();return}ok=true;clearTimeout(to);relStop();use(c)})});
  p.on('error',()=>{if(!ok)fail()})}
-setInterval(()=>{if(S.mode!=='online'||!conn)return;net({t:'ping'});if(Date.now()-seen>9000){const c=conn;conn=null;setUp(false);try{c.close()}catch{}if(!S.host)dial(0)}},2000);
+// 房主：切去別的 App 再回來，馬上用同一個房號重新登記
+const keep=()=>{if(S.mode!=='online'||!S.host||!S.code||!peer||quit)return;if(peer.destroyed)open(S.code);else if(peer.disconnected)try{peer.reconnect()}catch{}};
+setInterval(keep,3000);
+let hidAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();return}
+ if(S.mode!=='online'||Date.now()-hidAt<1500)return;
+ if(S.host){if(S.code&&peer&&!peer.destroyed&&!peer.disconnected&&!(conn&&conn.open))peer.disconnect();setTimeout(keep,200);if(S.code&&!(conn&&conn.open))relHost(S.code)}else if(!conn&&S.code&&!quit)dial(0)});
+setInterval(()=>{if(S.mode!=='online'||!conn)return;net({t:'ping'});if(Date.now()-seen>9000){const c=conn;conn=null;setUp(false);try{c.close()}catch{}if(!S.host)dial(0);else relHost(S.code)}},2000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){seen=Math.max(seen,Date.now()-4000);if(S.phase==='draw')awake()}});
 
 function sync(){const n=Date.now();if(S.phase==='draw'||S.phase==='show'){penUp();net({t:'sync',no:S.no,ph:S.phase,round:S.round,topic:S.topic,side:other(),peek:S.peek,wait:S.begin-n,left:S.end-n,done:S.done[S.side],l:[ser(0),ser(1)]})}}
@@ -466,7 +502,7 @@ function recv(m){const o=other();switch(m.t){
 }}
 $('bHost').onclick=()=>{if(!window.claude)auto();host()};$('bJoin').onclick=()=>{if(noNet())return;$('join').hidden=false;$('jIn').value='';$('jIn').focus()};
 $('jX').onclick=()=>$('join').hidden=true;
-$('jForm').onsubmit=e=>{e.preventDefault();const c=$('jIn').value.trim();if(!/^\d{4}$/.test(c))return toast('房號是四位數字');$('join').hidden=true;S.joined=false;auto();join(c)};
+$('jForm').onsubmit=e=>{e.preventDefault();const c=$('jIn').value.trim();if(!/^\d{4}$/.test(c))return toast('房號是四位數字');$('join').hidden=true;S.joined=false;S.t0=Date.now();auto();join(c)};
 
 /* ───────── 首頁海報：用遊戲自己的畫筆畫 ───────── */
 {const P=[new Layer(.8),new Layer(.8)];P.forEach((l,i)=>{l.el.style.width='50%';l.el.style.left=i*50+'%';$('poster').append(l.el)});
