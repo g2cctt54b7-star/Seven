@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>一人一半</title>
+<meta name="claude:search" content="雙人合作畫畫遊戲：抽一個中文題目，一個人畫左半邊、另一個人畫右半邊，限時兩分鐘，時間到就拼成一張圖，一局五張。有多種畫筆、彩虹漸層色、填色、橡皮擦、粗細調整、縮時回放與全螢幕。陶土色與咖啡色對半的大地色畫面，類似接龍畫、exquisite corpse 的派對遊戲。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="一人一半">
+<meta name="theme-color" content="#a9573a">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+:root{color-scheme:light;--red:#a9573a;--blue:#57483a;--paper:#fcf6ea;--ink:#2e241c;--yel:#e3ab4a;--me:var(--red)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0;width:100%}
+body{background:linear-gradient(90deg,var(--red) 50%,var(--blue) 50%);color:var(--ink);font:17px/1.5 Huninn,"PingFang TC","Microsoft JhengHei",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,input{font:inherit;color:inherit}
+button{border:0;cursor:pointer;min-height:44px;border-radius:14px;background:var(--paper);touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button:disabled{background:#d3c3a8!important;color:#65533f;cursor:default}
+[hidden]{display:none!important}
+.scr{position:fixed;inset:0;display:none;padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.scr.on{display:flex;flex-direction:column}
+.big{font-size:21px;padding:14px 20px;min-height:58px}
+.yel{background:var(--yel)}
+.ghost{background:rgba(0,0,0,.24);color:#fff}
+#sys{position:fixed;z-index:30;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:6px}
+#sys button{width:44px;background:rgba(0,0,0,.24);color:#fff;display:grid;place-items:center;padding:0}
+svg{display:block}
+.half{position:absolute;top:0;height:100%;overflow:hidden}
+.half canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.half .live{mix-blend-mode:multiply;opacity:.5}
+.sheet{position:relative;background:var(--paper);overflow:hidden;box-shadow:0 10px 0 rgba(0,0,0,.2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="sys">
+ <button id="bSnd" aria-label="聲音開關"></button>
+ <button id="bFull" aria-label="全螢幕"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5"/></svg></button>
+</div>
+
+<style>
+#home{align-items:center;justify-content:center;gap:clamp(14px,3dvh,30px)}
+#home h1{margin:0;color:#fff;font-size:clamp(50px,11dvh,104px);line-height:1;font-weight:400;display:flex;gap:.34em}
+#home p{margin:0;color:#fff;font-size:18px;display:flex;gap:1.6em}
+#poster{width:min(100%,calc((100dvh - 380px)*1.5),980px);aspect-ratio:3/2;border-radius:6px}
+#home .go{display:grid;grid-template-columns:1fr 1fr;gap:28px;width:min(100%,640px)}
+@media(orientation:landscape) and (max-height:520px){#home{display:none}#home.on{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto auto 1fr;column-gap:28px;align-items:center;justify-items:center}#poster{grid-row:1/5;width:100%}#home h1{align-self:end;font-size:52px}#home .go{gap:12px}#home .turn{align-self:start}}
+</style>
+<section class="scr on" id="home">
+ <h1><span>一人</span><span>一半</span></h1>
+ <div class="sheet" id="poster"></div>
+ <p><span>你畫左半邊</span><span>我畫右半邊</span></p>
+ <div class="go"><button class="big" id="bHost">開房間</button><button class="big" id="bJoin">加入房間</button></div>
+ <button class="ghost turn" id="bTurn" style="padding:0 22px">同一台裝置輪流畫</button>
+</section>
+
+<style>
+#room{align-items:center;justify-content:center;padding-top:calc(60px + env(safe-area-inset-top))}
+.panel{background:var(--paper);border-radius:22px;padding:22px;width:min(100%,460px);max-height:100%;overflow:auto;box-shadow:0 10px 0 rgba(0,0,0,.2);display:grid;gap:14px}
+.panel h2{margin:0;font-size:24px;font-weight:400;line-height:1.2}
+.panel p{margin:0}
+#bStart{position:sticky;bottom:0;box-shadow:0 18px 0 8px var(--paper)}#bLeave{position:relative}
+#code{font-size:60px;line-height:1;letter-spacing:.12em;text-align:center;padding-left:.12em;-webkit-user-select:text;user-select:text}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{background:#ebdfca;padding:4px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+.panel>button{background:#ebdfca}.panel>button.yel{background:var(--yel)}
+#tIn,#jIn{width:100%;border:2px solid #cbb99d;border-radius:12px;padding:10px 14px;background:#fff;min-height:48px;-webkit-user-select:text;user-select:text}
+#jIn{font-size:44px;text-align:center;letter-spacing:.2em}
+.lab{font-size:15px;color:#65533f;margin-bottom:-8px!important}
+</style>
+<section class="scr" id="room">
+ <div class="panel">
+  <div id="codeBox"><p class="lab" style="text-align:center;margin:0 0 8px!important">房號</p><div id="code">····</div></div>
+  <h2 id="rStat" style="text-align:center">等對方加入</h2>
+  <button id="bCopy">複製邀請連結</button>
+  <div id="opts" style="display:grid;gap:14px">
+   <p class="lab">難度</p><div class="seg" id="diffs"></div>
+   <p class="lab">題目種類</p><div class="seg" id="cats"></div>
+   <p class="lab">畫的時候，對方那半邊</p><div class="seg" id="peeks"></div>
+   <p class="lab">想自己出題也可以（用「、」隔開，不夠五題會隨機補）</p><input id="tIn" maxlength="120" placeholder="例如：我們家的貓、珍珠奶茶" autocomplete="off">
+  </div>
+  <button class="big yel" id="bStart">開始，一局五張</button>
+  <button id="bLeave">離開</button>
+ </div>
+</section>
+
+<style>
+#draw{background:var(--me);gap:8px}
+#bar{display:flex;align-items:center;gap:10px;height:48px;padding-right:100px;color:#fff;flex:none}
+#time{font-size:32px;line-height:1;font-variant-numeric:tabular-nums;width:76px;flex:none}
+#no{flex:none;background:rgba(0,0,0,.24);border-radius:10px;padding:2px 9px}
+#time.hot{color:var(--yel)}
+#topic{flex:1;line-height:1.15;font-size:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#work{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+#area{flex:1;min-height:0;display:grid;place-items:center;position:relative}
+#stage{touch-action:none;cursor:crosshair;border-radius:4px;box-shadow:none}
+#seam{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed rgba(27,26,30,.45);pointer-events:none}
+#veil{position:absolute;top:0;bottom:0;background:rgba(27,26,30,.07);pointer-events:none}
+#tools{flex:none;background:var(--paper);border-radius:16px;padding:8px;display:grid;gap:7px;width:100%;max-width:640px;margin:auto}
+#brs{display:grid;grid-template-columns:repeat(10,1fr);gap:2px}
+#brs button{padding:2px 0 3px;border-radius:9px;font-size:13px;line-height:1.1;background:none;display:grid;justify-items:center;min-height:50px}
+#brs canvas,#brs svg{width:30px;height:30px}
+#brs button[aria-pressed=true]{background:var(--ink);color:#fff}
+#cols{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}
+#cols button,#cols label{min-height:0;height:30px;border-radius:8px;padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);position:relative}
+#cols [aria-pressed=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 5px var(--ink)}
+#cols label{background:conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red);display:grid;place-items:center;cursor:pointer;overflow:hidden}
+#cols label::after{content:"＋";color:#fff;text-shadow:0 0 3px #000}
+#cols input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+#ctl{display:flex;align-items:center;gap:6px}
+#ctl button{width:44px;background:#ebdfca;flex:none;display:grid;place-items:center;padding:0}
+#ctl #bDone{width:auto;padding:0 13px;background:var(--yel)}
+#ctl #bDone[aria-pressed=true]{background:var(--ink);color:#fff}
+@media(orientation:portrait) and (max-width:480px){#ctl{gap:5px}#ctl button{width:38px}#ctl #bDone{padding:0 8px}#ctl #dotW{width:34px}}
+#dotW{width:40px;height:40px;display:grid;place-items:center;flex:none;overflow:hidden}
+#dot{border-radius:50%;background:var(--ink)}
+#size{flex:1;accent-color:var(--ink);height:44px;margin:0;touch-action:none}
+#bClr.sure{background:var(--red)!important;color:#fff}
+@media(orientation:landscape){
+ #work{flex-direction:row}
+ #tools{width:clamp(290px,32vw,380px);margin:0;max-height:100%;overflow:auto;align-content:start;align-self:center}
+ #brs{grid-template-columns:repeat(5,1fr)}#cols{grid-template-columns:repeat(8,1fr)}
+ #ctl{flex-wrap:wrap}#size{flex:1 1 180px}
+}
+@media(orientation:landscape) and (max-height:520px){#tools{width:min(54vw,470px);align-self:center}#brs{grid-template-columns:repeat(10,1fr)}#cols{grid-template-columns:repeat(12,1fr)}#ctl{flex-wrap:nowrap}}
+#card{position:fixed;inset:0;z-index:20;background:var(--me);color:#fff;display:grid;place-content:center;justify-items:center;text-align:center;gap:20px;padding:28px}
+#card h2{font-size:clamp(34px,9vw,68px);font-weight:400;line-height:1.2;margin:0;max-width:13em;text-wrap:balance}
+#card p{margin:0;font-size:22px}
+#halfpic{width:150px;height:100px;display:grid;grid-template-columns:1fr 1fr;border:4px solid #fff;border-radius:6px}
+#halfpic i{display:grid;place-items:center;font-style:normal;font-size:30px}
+#halfpic i.me{background:#fff;color:var(--me)}
+#cGo{color:var(--ink)}
+#cnt{font-size:64px!important;line-height:1}
+</style>
+<section class="scr" id="draw">
+ <div id="bar"><div id="time">2:00</div><div id="no"></div><div id="topic"></div></div>
+ <div id="work">
+  <div id="area"><div class="sheet" id="stage"></div></div>
+  <div id="tools">
+   <div id="brs"></div>
+   <div id="cols"></div>
+   <div id="ctl">
+    <div id="dotW"><div id="dot"></div></div>
+    <input type="range" id="size" min="2" max="90" value="14" aria-label="畫筆粗細">
+    <button id="bUndo" aria-label="復原"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h10a5 5 0 0 1 0 10H8"/></svg></button>
+    <button id="bRedo" aria-label="重做"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 4 4 4-4 4M19 8H9a5 5 0 0 0 0 10h5"/></svg></button>
+    <button id="bClr" aria-label="清空我的半邊"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h16M8 6V3h6v3M5 6l1 13h10l1-13M9 10v5M13 10v5"/></svg></button>
+    <button id="bDone">畫好了</button>
+   </div>
+  </div>
+ </div>
+</section>
+<div id="card" hidden><div id="halfpic"><i>左</i><i>右</i></div><p id="cSide"></p><h2 id="cTopic"></h2><p id="cnt"></p><button class="big yel" id="cGo" hidden>準備好了</button></div>
+
+<style>
+#show{align-items:center;justify-content:center;gap:14px}
+#show h2{margin:0;color:#fff;font-size:clamp(26px,6vw,44px);font-weight:400;line-height:1.15;text-align:center;padding:0 48px;text-wrap:balance}
+#pic{width:min(100%,calc((100dvh - 330px)*1.5));aspect-ratio:3/2;overflow:visible;background:none;box-shadow:none;flex:none}
+#pic .half{background:var(--paper);transition:transform 1.1s cubic-bezier(.6,-.2,.3,1.25)}
+#pic.apart .half:first-child{transform:translateX(-6%) rotate(-4deg)}#pic.apart .half:last-child{transform:translateX(6%) rotate(4deg)}
+#rate{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;background:var(--paper);border-radius:16px;padding:6px 14px;min-height:56px}
+#rate button{width:44px;background:#ebdfca;padding:0;font-size:20px}#rate button[aria-pressed=true]{background:var(--yel)}
+#acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,460px)}
+#acts #bNext{grid-column:1/3}
+#gal{display:flex;gap:8px;max-width:100%;overflow-x:auto;flex:none}
+#gal button{padding:0;flex:none;width:84px;height:56px;min-height:0;border-radius:4px;overflow:hidden}
+#gal img{width:100%;height:100%;display:block;object-fit:cover}
+@media(orientation:landscape) and (max-height:520px){#show.on{display:grid;grid-template-columns:1.4fr 1fr;align-content:center;gap:10px 20px;justify-items:center}#pic{grid-column:1;grid-row:1/6;width:min(100%,calc((100dvh - 40px)*1.5))}#show h2{padding:0;margin-top:40px;font-size:24px}#show h2,#rate,#acts,#gal{grid-column:2}}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(20,18,24,.72);display:grid;place-items:center;padding:16px}
+#view img{max-width:100%;max-height:calc(100dvh - 150px);display:block;-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#view{align-content:center;gap:12px;color:#fff;text-align:center}
+#view p{margin:0}
+#toast{position:fixed;z-index:50;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:14px;width:max-content;max-width:calc(100vw - 32px);text-align:center;pointer-events:none;opacity:0;transition:opacity .2s}
+#toast.on{opacity:1}
+#off{position:fixed;z-index:25;left:50%;top:max(62px,env(safe-area-inset-top));transform:translateX(-50%);background:var(--yel);padding:6px 16px;border-radius:12px;width:max-content;max-width:92vw}
+</style>
+<section class="scr" id="show">
+ <h2 id="sTopic"></h2>
+ <div class="sheet" id="pic"></div>
+ <div id="rate"><span id="rTxt">默契幾分？</span><span id="rBtn" style="display:flex;gap:6px"></span></div>
+ <div id="acts"><button id="bReplay">看畫畫過程</button><button id="bSave">儲存圖片</button><button class="big yel" id="bNext">再畫一題</button></div>
+ <div id="gal"></div>
+</section>
+
+<style>
+#end{align-items:center;gap:16px;overflow:auto;padding-top:max(64px,env(safe-area-inset-top))}
+#end h2{margin:0;color:#fff;font-size:40px;font-weight:400;line-height:1.1}
+#wall{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;width:min(100%,900px)}
+#wall button{grid-column:span 3;padding:0;border-radius:6px;overflow:hidden;min-height:0;box-shadow:0 6px 0 rgba(0,0,0,.2)}
+#wall button:first-child{grid-column:1/-1}#wall img{width:100%;display:block}#wall span{display:block;font-size:15px;padding:0 6px 8px;color:#65533f}
+@media(min-width:700px){#wall button{grid-column:span 2}#wall button:nth-child(4),#wall button:nth-child(5){grid-column:span 3}#wall button:first-child{grid-column:span 2}}
+#end .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+<section class="scr" id="end"><h2>這一局的五張畫</h2><div id="wall"></div><div class="row"><button class="big yel" id="bAgain">再玩一局</button><button class="big" id="bOut">離開</button></div></section>
+
+<div class="modal" id="join" hidden><form class="panel" id="jForm"><h2>輸入對方的房號</h2><input id="jIn" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="四位數房號"><button class="big yel" id="jGo">加入</button><button type="button" id="jX" style="background:#ebdfca">取消</button></form></div>
+<div class="modal" id="info" hidden><div class="panel"><h2 id="iT"></h2><p id="iP"></p><button class="yel" id="iX">知道了</button></div></div>
+<div class="modal" id="view" hidden><img id="vImg" alt="完成的畫"><p>手機長按圖片也可以存</p><button id="vX" style="padding:0 26px;color:var(--ink)">關閉</button></div>
+<div id="off" hidden>連線中斷，正在重新連線…</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i), W=750,H=1000,K=1.2,ROUND=120000,PICS=5,SHOW=15000,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ───────── 題目 ───────── */
+const TOPICS={
+ 卡通人物:[['哆啦A夢','皮卡丘','Hello Kitty','海綿寶寶','小小兵','派大星','史努比','米老鼠','小熊維尼','蠟筆小新','角落生物','龍貓'],
+  ['櫻桃小丸子','大雄','柯南','馬力歐','佩佩豬','美樂蒂','大耳狗','布丁狗','卡比','傑尼龜','湯姆貓','唐老鴨'],
+  ['魯夫','孫悟空','炭治郎','美少女戰士','艾莎公主','蜘蛛人','鋼鐵人','無臉男','巴斯光年','庫洛米','胖虎','史瑞克']],
+ 生活用品:[['雨傘','馬克杯','眼鏡','牙刷','時鐘','襪子','剪刀','檯燈','枕頭','鑰匙','手機','衛生紙'],
+  ['後背包','電風扇','吹風機','冰箱','洗衣機','電鍋','耳機','行李箱','帆布鞋','澆花器','馬桶','鬧鐘'],
+  ['腳踏車','縫紉機','咖啡機','機車','鋼琴','化妝包打開的樣子','堆滿東西的書桌','娃娃機','工具箱','吸塵器','打開的衣櫃','相機']],
+ 食物:[['漢堡','荷包蛋','冰淇淋','西瓜','珍珠奶茶','甜甜圈','香蕉','披薩','草莓','飯糰','棒棒糖','鳳梨'],
+  ['生日蛋糕','拉麵','壽司','薯條','聖代','小籠包','鬆餅','熱狗堡','刨冰','火雞','三明治','糖葫蘆'],
+  ['一鍋火鍋','排骨便當','早餐店的一餐','下午茶三層架','夜市小吃攤','年夜飯','水果籃','燒肉烤盤','日式定食','糖果罐']],
+ 動物:[['貓','兔子','企鵝','小雞','烏龜','熊貓','魚','豬','蝴蝶','青蛙','大象','瓢蟲'],
+  ['柴犬','貓頭鷹','獅子','章魚','長頸鹿','無尾熊','狐狸','綿羊','螃蟹','水豚','鯨魚','乳牛'],
+  ['孔雀','恐龍','斑馬','龍','獨角獸','變色龍','鱷魚','老虎','海馬','刺蝟一家','抱著小孩的袋鼠','駱駝']],
+ 情境:[['下雨天撐傘','吹生日蠟燭','睡過頭','堆雪人','看電影吃爆米花','幫狗洗澡','躺在沙發上滑手機','放風箏','在海邊玩沙','刷牙'],
+  ['趕不上公車','煮飯燒焦了','第一次約會','露營烤棉花糖','逛夜市','貓打翻花瓶','在家追劇','騎機車淋雨','泡溫泉','拆聖誕禮物'],
+  ['加班到半夜','搬家的那一天','擠滿人的捷運','全家一起吃年夜飯','在遊樂園坐雲霄飛車','大掃除','婚禮現場','機場趕飛機','週年慶搶購','演唱會現場']]};
+const DIFF=[[0,"簡單"],[1,"普通"],[2,"挑戰"]];
+const CATS=['全部',...Object.keys(TOPICS)], PEEKS=[['seam','只看接縫'],['none','完全保密'],['open','看得到']];
+const used=new Set();
+function pick(cat){if(cat==='全部'){const k=Object.keys(TOPICS);cat=k[Math.random()*k.length|0]}const all=TOPICS[cat][S.diff];let a=all.filter(t=>!used.has(t));if(!a.length){all.forEach(t=>used.delete(t));a=all}const t=a[Math.random()*a.length|0];used.add(t);return t}
+
+/* ───────── 畫筆引擎：同樣的點和種子，兩邊畫出來一樣 ───────── */
+const tri=t=>{t=((t%2)+2)%2;return t<1?t:2-t};
+const GR={g1:t=>`hsl(${(t*360)%360|0} 95% 54%)`,g2:t=>`hsl(${(t*360+330)%360|0} 88% 78%)`,g3:t=>`hsl(${(340+tri(t*2)*72)%360|0} 96% 57%)`,g4:t=>`hsl(${165+tri(t*2)*110|0} 80% 50%)`};
+const colAt=(c,l)=>GR[c]?GR[c](l/700):c;
+const BR=[['pen','簽字'],['pencil','鉛筆'],['crayon','蠟筆'],['marker','麥克'],['ink','毛筆'],['water','水彩'],['spray','噴漆'],['star','星星'],['fill','填色'],['eraser','橡皮']];
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+function line(c,x,y,a,b,w,col){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.moveTo(x,y);c.lineTo(a+.01,b);c.stroke()}
+function star(c,x,y,r,a,col){c.fillStyle=col;c.beginPath();for(let i=0;i<10;i++){const q=a+i*Math.PI/5,d=i%2?r*.45:r;c.lineTo(x+Math.cos(q)*d,y+Math.sin(q)*d)}c.closePath();c.fill()}
+function dab(c,o,st,x,y){
+ const w=o.w,r=st.r,d=Math.hypot(x-st.x,y-st.y);st.len+=d;const col=colAt(o.c,st.len);
+ switch(o.b){
+ case'pen':case'marker':case'eraser':line(c,st.x,st.y,x,y,o.b==='marker'?w*1.5:w,col);break;
+ case'ink':{const t=w*clamp(1.5-st.v/55,.22,1.5);st.w+=(t-st.w)*.12;line(c,st.x,st.y,x,y,st.w,col);break}
+ case'pencil':{c.fillStyle=col;const R=w*.32+.8,n=4+R*1.6|0;c.globalAlpha=.5;for(let i=0;i<n;i++){const a=r()*6.283,q=Math.sqrt(r())*R;c.fillRect(x+Math.cos(a)*q,y+Math.sin(a)*q,1.3,1.3)}c.globalAlpha=1;break}
+ case'crayon':{c.fillStyle=col;const R=w*.6+1.5,n=6+R*1.5|0;for(let i=0;i<n;i++){const a=r()*6.283,q=Math.pow(r(),.6)*R,z=1.2+r()*2.4;c.globalAlpha=.35+r()*.5;c.fillRect(x+Math.cos(a)*q,y+Math.sin(a)*q,z,z)}c.globalAlpha=1;break}
+ case'water':{c.fillStyle=col;for(let i=0;i<3;i++){c.globalAlpha=.035;c.beginPath();c.arc(x+(r()-.5)*w*.5,y+(r()-.5)*w*.5,w*(.55+r()*.65),0,6.283);c.fill()}c.globalAlpha=1;break}
+ case'spray':{c.fillStyle=col;const R=w*1.5+4,n=5+w*.35|0;for(let i=0;i<n;i++){const a=r()*6.283,q=r()*R;c.globalAlpha=.75;c.fillRect(x+Math.cos(a)*q,y+Math.sin(a)*q,1.8,1.8)}c.globalAlpha=1;break}
+ case'star':if(st.len>=st.next){const R=w*.45+4;star(c,x+(r()-.5)*R,y+(r()-.5)*R,R*(.55+r()*.75),r()*6,colAt(o.c,st.len));st.next=st.len+R*1.9}break;
+ }
+ st.x=x;st.y=y;
+}
+const gap=o=>o.b==='pencil'?2:o.b==='crayon'?3:o.b==='water'?Math.max(3,o.w*.16):o.b==='spray'?5:4;
+function curve(c,o,st,ax,ay,bx,by,ex,ey){const L=Math.hypot(bx-ax,by-ay)+Math.hypot(ex-bx,ey-by),n=Math.max(1,Math.ceil(L/gap(o)));st.v+=(L-st.v)*.4;
+ for(let i=1;i<=n;i++){const t=i/n,u=1-t;dab(c,o,st,u*u*ax+2*u*t*bx+t*t*ex,u*u*ay+2*u*t*by+t*t*ey)}}
+class Layer{
+ constructor(k=K){this.k=k;this.el=document.createElement('div');this.el.className='half';
+  const mk=n=>{const c=document.createElement('canvas');c.width=W*k;c.height=H*k;c.className=n;this.el.append(c);const x=c.getContext('2d',{willReadFrequently:true});x.scale(k,k);x.lineCap=x.lineJoin='round';return x};
+  this.base=mk('base');this.live=mk('live');this.list=[];this.back=[];this.cur=null}
+ wipe(x){x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';x.clearRect(0,0,x.canvas.width,x.canvas.height);x.restore()}
+ ctx(o){return o.b==='marker'?this.live:this.base}
+ begin(o){if(this.cur)this.end();this.back=[];this.start(o);this.list.push(o)}
+ start(o){this.cur=o;const[x,y]=o.p;
+  if(o.b==='fill'){this.flood(x,y,o.c);this.cur=null;return}
+  this.st={r:rng(o.s),x,y,len:0,v:0,w:o.w*.6,next:0,mx:x,my:y,n:1};
+  const c=this.ctx(o);c.globalCompositeOperation=o.b==='eraser'?'destination-out':'source-over';dab(c,o,this.st,x,y)}
+ paint(i){const o=this.cur,p=o.p,st=this.st,x0=p[i*2-2],y0=p[i*2-1],x1=p[i*2],y1=p[i*2+1],mx=(x0+x1)/2,my=(y0+y1)/2;curve(this.ctx(o),o,st,st.mx,st.my,x0,y0,mx,my);st.mx=mx;st.my=my}
+ add(pts){const o=this.cur;if(!o)return;for(let i=0;i<pts.length;i+=2){o.p.push(pts[i],pts[i+1]);this.paint(o.p.length/2-1)}}
+ end(){const o=this.cur;if(!o)return;const p=o.p,n=p.length;if(n>2)curve(this.ctx(o),o,this.st,this.st.mx,this.st.my,p[n-2],p[n-1],p[n-2],p[n-1]);
+  if(o.b==='marker'){const b=this.base;b.save();b.setTransform(1,0,0,1,0,0);b.globalAlpha=.5;b.globalCompositeOperation='multiply';b.drawImage(this.live.canvas,0,0);b.restore();this.wipe(this.live)}
+  this.base.globalCompositeOperation='source-over';this.cur=null}
+ full(o){const q=o.p;o.p=q.slice(0,2);this.start(o);if(this.cur){for(let i=2;i<q.length;i+=2){o.p.push(q[i],q[i+1]);this.paint(i/2)}this.end()}o.p=q}
+ redraw(){this.cur=null;this.wipe(this.base);this.wipe(this.live);this.list.forEach(o=>this.full(o))}
+ set(l){this.list=l.map(o=>({...o,p:[...o.p]}));this.back=[];this.redraw()}
+ undo(){if(this.cur)this.end();const o=this.list.pop();if(o){this.back.push(o);this.redraw()}}
+ redo(){const o=this.back.pop();if(o){this.list.push(o);this.full(o)}}
+ clear(){this.set([])}
+ flood(px,py,col){const c=this.base.canvas,w=c.width,h=c.height,im=this.base.getImageData(0,0,w,h),d=im.data,x=clamp(px*this.k|0,0,w-1),y=clamp(py*this.k|0,0,h-1),s=(y*w+x)*4,A=d[s+3],R=d[s],G=d[s+1],B=d[s+2],empty=A<40;
+  const ok=i=>{i*=4;return empty?d[i+3]<110:d[i+3]>=110&&Math.abs(d[i]-R)+Math.abs(d[i+1]-G)+Math.abs(d[i+2]-B)<90};
+  const m=new Uint8Array(w*h),q=[y*w+x];m[y*w+x]=1;
+  while(q.length){const i=q.pop(),X=i%w;if(X>0&&!m[i-1]&&ok(i-1)){m[i-1]=1;q.push(i-1)}if(X<w-1&&!m[i+1]&&ok(i+1)){m[i+1]=1;q.push(i+1)}if(i>=w&&!m[i-w]&&ok(i-w)){m[i-w]=1;q.push(i-w)}if(i<w*(h-1)&&!m[i+w]&&ok(i+w)){m[i+w]=1;q.push(i+w)}}
+  const t=document.createElement('canvas');t.width=w;t.height=h;const g=t.getContext('2d'),mi=g.createImageData(w,h),z=new Uint32Array(mi.data.buffer);
+  for(let i=0;i<m.length;i++)if(m[i]){z[i]=0xff000000;const X=i%w;for(let e=1;e<3;e++){if(X>=e)z[i-e]=0xff000000;if(X<w-e)z[i+e]=0xff000000;if(i>=w*e)z[i-w*e]=0xff000000;if(i<w*(h-e))z[i+w*e]=0xff000000}}
+  g.putImageData(mi,0,0);g.globalCompositeOperation='source-in';
+  if(GR[col]){const f=g.createLinearGradient(0,0,w*.6,h);for(let i=0;i<=24;i++)f.addColorStop(i/24,GR[col](i/24));g.fillStyle=f}else g.fillStyle=col;
+  g.fillRect(0,0,w,h);const b=this.base;b.save();b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation=empty?'destination-over':'source-over';b.drawImage(t,0,0);b.restore()}
+}
+let playing=0;
+function replay(ls,lists,ms,then){const me=++playing,jobs=ls.map((l,i)=>{l.cur=null;l.wipe(l.base);l.wipe(l.live);l.list=lists[i];return{l,i:0,j:2,tot:lists[i].reduce((a,o)=>a+o.p.length/2+6,0),done:0,list:lists[i],pts:null}}),t0=performance.now();
+ const step=()=>{if(me!==playing){ls.forEach((l,i)=>{if(l.cur&&jobs[i].pts)l.cur.p=jobs[i].pts});return}const f=Math.min(1,(performance.now()-t0)/ms);let more=false;
+  for(const J of jobs){while(J.i<J.list.length&&(f>=1||J.done<J.tot*f)){const o=J.list[J.i];if(!J.pts){J.pts=o.p;o.p=o.p.slice(0,2);J.l.start(o);J.j=2;J.done+=6}
+    if(J.l.cur&&J.j<J.pts.length){J.l.add([J.pts[J.j],J.pts[J.j+1]]);J.j+=2;J.done++}else{J.l.end();o.p=J.pts;J.pts=null;J.i++}}
+   if(J.i<J.list.length)more=true}
+  if(more)requestAnimationFrame(step);else then&&then()};step()}
+
+/* ───────── 共用小工具 ───────── */
+let tt;const toast=m=>{$('toast').textContent=m;$('toast').classList.add('on');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('on'),2800)};
+const scr=n=>{for(const s of['home','room','draw','show','end'])$(s).classList.toggle('on',s===n)};
+const info=(t,p)=>{$('iT').textContent=t;$('iP').textContent=p;$('info').hidden=false};$('iX').onclick=()=>$('info').hidden=true;
+let snd=true,ac;try{snd=localStorage.getItem('half-snd')!=='0'}catch{}
+const sndIc=()=>$('bSnd').innerHTML=`<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l5-4v14l-5-4H3z" fill="currentColor"/>${snd?'<path d="M15.5 8a4 4 0 0 1 0 6M18 5a8 8 0 0 1 0 12"/>':'<path d="m16 8 4 6M20 8l-4 6"/>'}</svg>`;sndIc();
+$('bSnd').onclick=()=>{snd=!snd;sndIc();try{localStorage.setItem('half-snd',snd?1:0)}catch{}};
+addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||webkitAudioContext)();ac.state==='suspended'&&ac.resume()}catch{}});
+function note(f,at=0,len=.5,v=.07){if(!snd||!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+at;o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+len);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len)}
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function full(on,quiet){const e=document.documentElement,f=on?(e.requestFullscreen||e.webkitRequestFullscreen):(document.exitFullscreen||document.webkitExitFullscreen);if(!f)return false;try{const r=f.call(on?e:document);r&&r.catch&&r.catch(()=>{if(on&&!quiet)toast('這裡不能開全螢幕')})}catch{return false}return true}
+// 手機：進遊戲自動全螢幕、畫畫時鎖定方向，手指滑動不捲動頁面
+const auto=()=>{if(matchMedia('(pointer:coarse)').matches&&!alone&&!fsEl())full(true,true)};
+const lockRot=()=>{try{const o=screen.orientation;if(fsEl()&&o&&o.lock)o.lock(o.type).catch(()=>{})}catch{}};
+document.addEventListener('touchmove',e=>{const t=e.target;if(e.touches.length>1||!(t.closest&&t.closest('input,.panel,#tools,#gal,#end,#view'))||(t.closest('#tools')&&!t.closest('input')&&$('tools').scrollHeight<=$('tools').clientHeight+1))e.preventDefault()},{passive:false});
+const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+if(alone)$('bFull').hidden=true;
+$('bFull').onclick=()=>{if(!full(!fsEl()))info('iPhone 的全螢幕玩法','iPhone 的瀏覽器不開放網頁全螢幕。請在 Safari 按「分享」，選「加入主畫面」，再從主畫面的圖示打開，就會是沒有網址列的全螢幕。')};
+let wl;const awake=async()=>{try{wl=await navigator.wakeLock.request('screen')}catch{}};
+
+/* ───────── 遊戲狀態 ───────── */
+const S={mode:'',host:false,side:0,phase:'home',round:0,topic:'',cat:'全部',diff:0,peek:'seam',no:0,game:0,next:0,begin:0,end:0,fin:[0,0],done:[0,0],rate:[0,0],turn:0,up:false};
+const L=[new Layer(),new Layer()];
+const ser=i=>L[i].list.map(o=>({b:o.b,c:o.c,w:o.w,s:o.s,p:o.p}));
+const other=()=>1-S.side;
+const T={b:'pen',c:'#1b1a1e',w:14};
+const COL=[['g1','彩虹'],['g2','糖果彩虹'],['g3','夕陽'],['g4','海洋'],['#1b1a1e','黑'],['#7d7a80','灰'],['#ffffff','白'],['#7a4a2b','咖啡'],['#e0251b','紅'],['#ff7a1a','橘'],['#ffc928','黃'],['#f6b98c','膚'],['#9bd32c','草綠'],['#1d9a4b','綠'],['#0f5c46','墨綠'],['#25b7c9','水藍'],['#2f8bff','天藍'],['#1d3fb8','深藍'],['#6b35c9','紫'],['#b57be8','淡紫'],['#ff4f93','桃紅'],['#ffb1cb','粉紅'],['#8f1d3a','酒紅']];
+const gcss=c=>GR[c]?`linear-gradient(135deg,${[0,.16,.32,.5,.66,.82,1].map(t=>GR[c](t)).join()})`:c;
+
+/* 工具列 */
+$('brs').innerHTML=BR.map(([b,n])=>`<button data-b="${b}" aria-pressed="false">${b==='fill'?'<svg viewBox="0 0 30 30"><path d="M6 15 15 6l9 9-9 9z" fill="currentColor"/><path d="M11 4l5 5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M26 19c2 3 2 6 0 6s-2-3 0-6" fill="currentColor"/></svg>':b==='eraser'?'<svg viewBox="0 0 30 30"><path d="m5 18 11-12 9 8-11 12H9z" fill="#ff8fa8"/><path d="m5 18 5-5.500 9 8L14 26H9z" fill="#fff" stroke="#8b8790"/></svg>':'<canvas width="84" height="84"></canvas>'}<span>${n}</span></button>`).join('');
+$('cols').innerHTML=COL.map(([c,n])=>`<button data-c="${c}" aria-label="${n}" title="${n}" style="background:${gcss(c)}"></button>`).join('')+'<label title="自選顏色"><input type="color" id="own" value="#ff6b35" aria-label="自選顏色"></label>';
+const tmp=new Layer(.5);
+function ui(){
+ document.querySelectorAll('#brs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===T.b));
+ let hit=false;document.querySelectorAll('#cols button').forEach(b=>{const y=b.dataset.c===T.c;hit=hit||y;b.setAttribute('aria-pressed',y)});document.querySelector('#cols label').setAttribute('aria-pressed',!hit);
+ const z=clamp(T.w*(T.b==='marker'?1.5:1)*(S.sc||.45),3,40);$('dot').style.cssText=`width:${z}px;height:${z}px;background:${T.b==='eraser'?'#fff':gcss(T.c)};box-shadow:0 0 0 1px rgba(0,0,0,.35)`}
+function icons(){document.querySelectorAll('#brs canvas').forEach(cv=>{const b=cv.parentNode.dataset.b,x=cv.getContext('2d');x.clearRect(0,0,84,84);tmp.clear();const p=[];for(let i=0;i<=16;i++)p.push(40+i*8,100-Math.sin(i/16*6.283)*38);
+ tmp.full({b,c:T.c==='#1b1a1e'||T.c==='#ffffff'?'#8a6cff':T.c,w:{pen:14,pencil:22,crayon:26,marker:20,ink:26,water:34,spray:16,star:26}[b],s:7,p});x.drawImage(tmp.base.canvas,4*1,16,100,68,0,12,84,60)})}
+$('brs').onclick=e=>{const b=e.target.closest('button');if(b){T.b=b.dataset.b;ui()}};
+$('cols').onclick=e=>{const b=e.target.closest('button');if(b){T.c=b.dataset.c;if(T.b==='eraser')T.b='pen';ui();icons()}};
+$('own').oninput=e=>{T.c=e.target.value;if(T.b==='eraser')T.b='pen';ui()};$('own').onchange=icons;
+$('size').oninput=e=>{T.w=+e.target.value;ui()};
+
+/* 畫布排版 */
+function layout(){if(S.phase!=='draw')return;const a=$('area').getBoundingClientRect();if(!a.width)return;
+ const pk=S.peek==='none'?0:90,s=Math.min(a.height/H,a.width/(W+pk)),peek=S.peek==='open'?clamp(a.width/s-W,90,W):pk,me=S.side;S.sc=s;
+ const st=$('stage');st.style.width=(W+peek)*s+'px';st.style.height=H*s+'px';
+ L.forEach((l,i)=>{l.el.style.width=W*s+'px';l.el.style.left=(i===me?(me?peek:0):(me?peek-W:W))*s+'px';l.el.style.visibility=i!==me&&!peek?'hidden':''});
+ $('seam').style.left=(me?peek:W)*s-1+'px';$('veil').style.cssText=`left:${me?0:W*s}px;width:${peek*s}px;`+(S.peek==='open'?'background:none':'');$('seam').hidden=!peek;ui()}
+new ResizeObserver(layout).observe($('area'));
+
+/* 畫 */
+const can=()=>S.phase==='draw'&&Date.now()>=S.begin&&Date.now()<S.end&&!S.fin[S.side]&&!S.done[S.side];
+let pid=null,buf=[],lx,ly;
+const pos=e=>{const r=L[S.side].el.getBoundingClientRect();return[Math.round((e.clientX-r.left)/r.width*W),Math.round((e.clientY-r.top)/r.height*H)]};
+const flush=()=>{if(buf.length){net({t:'p',p:buf});buf=[]}};setInterval(flush,50);
+function penUp(){if(pid===null)return;pid=null;flush();L[S.side].end();net({t:'e'})}
+$('stage').addEventListener('pointerdown',e=>{e.preventDefault();if(!can()||pid!==null||e.button>0)return;const[x,y]=pos(e);if(x<0||x>W)return toast('這半邊是對方的');
+ const o={b:T.b,c:T.b==='eraser'?'#000000':T.c,w:T.w,s:Math.random()*1e9|0,p:[x,y]};lx=x;ly=y;net({t:'s',o:{...o,p:[x,y]}});L[S.side].begin(o);if(T.b==='fill')return;pid=e.pointerId;try{$('stage').setPointerCapture(pid)}catch{}});
+$('stage').addEventListener('pointermove',e=>{if(e.pointerId!==pid)return;if(!can())return penUp();const ev=e.getCoalescedEvents?e.getCoalescedEvents():[];for(const q of ev.length?ev:[e]){const[x,y]=pos(q);if(Math.hypot(x-lx,y-ly)<3)continue;lx=x;ly=y;L[S.side].add([x,y]);buf.push(x,y)}});
+for(const n of['pointerup','pointercancel','lostpointercapture'])$('stage').addEventListener(n,e=>{if(e.pointerId===pid)penUp()});
+for(const n of['touchstart','touchmove'])$('stage').addEventListener(n,e=>e.preventDefault(),{passive:false});
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('contextmenu',e=>{if(!e.target.closest('#view,input'))e.preventDefault()});
+const edit=k=>{if(can()){penUp();L[S.side][k]();net({t:'k',k})}};
+$('bUndo').onclick=()=>edit('undo');$('bRedo').onclick=()=>edit('redo');
+let ct;$('bClr').onclick=e=>{const b=$('bClr');if(b.classList.contains('sure')){clearTimeout(ct);b.classList.remove('sure');edit('clear')}else{b.classList.add('sure');toast('再按一次，清空你的半邊');ct=setTimeout(()=>b.classList.remove('sure'),2500)}};
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&S.phase==='draw'){e.preventDefault();edit(e.shiftKey?'redo':'undo')}});
+$('bDone').onclick=()=>{if(S.phase!=='draw'||S.fin[S.side]||Date.now()<S.begin)return;penUp();if(S.mode==='turn')return finish();S.done[S.side]=S.done[S.side]?0:1;net({t:'done',v:S.done[S.side]});doneUI();if(S.done[0]&&S.done[1])finish();else if(S.done[S.side])toast('等對方畫好，想再補幾筆就再按一次')};
+const doneUI=()=>{const d=S.done[S.side];$('bDone').textContent=d?'繼續畫':'畫好了';$('bDone').setAttribute('aria-pressed',!!d)};
+
+/* 回合 */
+const color=()=>document.documentElement.style.setProperty('--me',S.side?'var(--blue)':'var(--red)');
+function enter(wait,left){playing++;S.phase='draw';S.begin=Date.now()+wait;S.end=S.begin+left;S.fin=S.mode==='turn'&&S.turn?[1,0]:[0,0];S.done=[0,0];S.rate=[0,0];S.last=99;pid=null;buf=[];color();scr('draw');doneUI();
+ const st=$('stage');st.replaceChildren(L[0].el,L[1].el);for(const i of['veil','seam']){const d=document.createElement('div');d.id=i;st.append(d)}
+ L.forEach(l=>{l.el.style.transform='';l.el.style.right=''});$('topic').textContent=S.topic;$('no').textContent=S.no+'/'+PICS;if(S.no===1)gallery.length=0;layout();card();awake();lockRot();tick()}
+function card(){$('card').hidden=false;$('cGo').hidden=true;$('cnt').hidden=false;$('cTopic').textContent=S.topic;$('cSide').textContent=`第 ${S.no} 張，你畫${S.side?'右':'左'}半邊`;document.querySelectorAll('#halfpic i').forEach((e,i)=>e.classList.toggle('me',i===S.side))}
+function startRound(){ // 房主或同機
+ S.no++;S.topic=S.own.shift()||pick(S.cat);S.round++;L.forEach(l=>l.clear());
+ if(S.mode==='turn'){S.turn=0;S.side=0;return enter(4000,ROUND)}
+ S.side=S.game%2?0:1;net({t:'start',no:S.no,round:S.round,topic:S.topic,side:other(),peek:S.peek});enter(4000,ROUND)}
+function finish(){if(S.phase!=='draw'||S.fin[S.side])return;penUp();S.fin[S.side]=1;
+ if(S.mode==='turn'){if(!S.turn){S.turn=1;S.side=1;S.phase='pass';color();card();$('cnt').hidden=true;$('cSide').textContent='換人！把裝置交給畫右半邊的人';$('cGo').hidden=false;return}return reveal()}
+ net({t:'final',round:S.round,l:ser(S.side)});if(S.fin[other()])return reveal();
+ toast('時間到，把兩半拼起來…');const r=S.round;setTimeout(()=>{if(S.phase==='draw'&&S.round===r)reveal()},4000)}
+$('cGo').onclick=()=>{enter(3000,ROUND)};
+function tick(){if(S.phase!=='draw')return;const n=Date.now(),w=S.begin-n;
+ if(w>0){$('cnt').textContent=Math.ceil(w/1000);$('time').textContent='2:00';$('time').className=''}
+ else{$('card').hidden=true;const s=Math.max(0,Math.ceil((S.end-n)/1000));$('time').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;$('time').className=s<=15?'hot':'';if(s!==S.last){if(s<=5&&s>0)note(520,0,.25,.05);S.last=s}if(n>=S.end)finish()}}
+setInterval(tick,150);
+
+/* 揭曉 */
+const gallery=[];
+function compose(){const c=document.createElement('canvas'),k=K;c.width=W*2*k;c.height=(H+90)*k;const x=c.getContext('2d');x.fillStyle='#fcf6ea';x.fillRect(0,0,c.width,c.height);L.forEach((l,i)=>x.drawImage(l.base.canvas,i*W*k,0));x.fillStyle='#1b1a1e';x.font=`${40*k}px Huninn,"PingFang TC",sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(S.topic,c.width/2,(H+45)*k);return c}
+function shot(){const u=compose().toDataURL('image/jpeg',.9);gallery[S.no]={...gallery[S.no],u,t:S.topic};$('gal').replaceChildren(...gallery.filter(Boolean).map(({u:g})=>{const b=document.createElement('button'),i=new Image;i.src=g;i.alt='看這張畫';b.append(i);b.onclick=()=>view(g);return b}));$('gal').hidden=gallery.filter(Boolean).length<2}
+const view=u=>{$('vImg').src=u;$('view').hidden=false};$('vX').onclick=()=>$('view').hidden=true;
+function reveal(){S.phase='show';$('toast').classList.remove('on');$('card').hidden=true;L.forEach(l=>l.cur&&l.end());$('sTopic').textContent=S.topic;const p=$('pic');p.classList.add('apart');p.replaceChildren(L[0].el,L[1].el);L.forEach((l,i)=>{l.el.style.visibility='';l.el.style.width='50%';l.el.style.left=i*50+'%'});scr('show');shot();rateUI();S.next=S.no<PICS?Date.now()+SHOW:0;nextUI();
+ setTimeout(()=>{p.classList.remove('apart');[523,659,784,1047].forEach((f,i)=>note(f,.75+i*.09,.9,.05))},700)}
+$('rBtn').innerHTML=[1,2,3,4,5].map(n=>`<button data-n="${n}">${n}</button>`).join('');
+$('rBtn').onclick=e=>{const n=+e.target.dataset.n;if(!n)return;S.rate[S.side]=n;if(S.mode==='turn')S.rate[other()]=n;net({t:'rate',n});rateUI()};
+function rateUI(){const me=S.rate[S.side],you=S.rate[other()],both=me&&you;document.querySelectorAll('#rBtn button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===me));$('rBtn').style.display=both&&S.mode!=='turn'?'none':'flex';
+ $('rTxt').textContent=both?(S.mode==='turn'?`默契 ${me} 分`:`你給 ${me} 分，對方給 ${you} 分${me===you?'，想的一樣！':''}`):me?'等對方評分…':'默契幾分？';if(both&&gallery[S.no])gallery[S.no].r=me===you?`默契 ${me} 分`:`默契 ${me} 分和 ${you} 分`}
+const guest=()=>S.mode==='online'&&!S.host;
+function nextUI(){const b=$('bNext'),n=Math.max(0,Math.ceil((S.next-Date.now())/1000));b.disabled=S.no<PICS&&guest();b.textContent=S.no>=PICS?'看這一局的五張畫':`${n} 秒後畫第 ${S.no+1} 張`+(guest()?'':'，直接開始')}
+setInterval(()=>{if(S.phase!=='show'||S.no>=PICS)return;if(S.mode==='online'&&!S.up)S.next=Math.max(S.next,Date.now()+5000);nextUI();if(Date.now()>=S.next&&!guest()&&$('view').hidden)startRound()},250);
+const hold=()=>{if(S.next)S.next=Math.max(S.next,Date.now()+SHOW)};
+function finale(){playing++;$('wall').replaceChildren(...gallery.filter(Boolean).map(g=>{const b=document.createElement('button'),i=new Image,x=document.createElement('span');i.src=g.u;i.alt=g.t;x.textContent=g.t+(g.r?'，'+g.r:'');b.append(i,x);b.onclick=()=>view(g.u);return b}));$('bAgain').textContent=guest()?'等房主開下一局':'再玩一局';$('bAgain').disabled=guest();scr('end')}
+$('bAgain').onclick=()=>room();$('bOut').onclick=()=>$('bLeave').onclick();
+$('bReplay').onclick=()=>{hold();net({t:'hold'});L.forEach(l=>l.redraw());replay(L,L.map(l=>l.list),9000)};
+$('bSave').onclick=async()=>{const u=gallery[S.no]&&gallery[S.no].u;if(!u)return;const name=`一人一半_${S.topic}.jpg`,blob=await(async()=>{const b=atob(u.split(',')[1]),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})})();
+ if(window.claude){try{const d=dl;if(d){await d.save({filename:name,data:blob});return}}catch{return}return view(u)}
+ const f=new File([blob],name,{type:'image/jpeg'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e.name!=='AbortError')view(u)}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+let dl=null;if(window.claude&&claude.use)claude.use('downloads').then(d=>dl=d).catch(()=>{});
+$('bNext').onclick=()=>S.no>=PICS?finale():guest()||startRound();
+
+/* 房間設定 */
+const seg=(id,list,key)=>{$(id).innerHTML=list.map(([v,n])=>`<button data-v="${v}">${n}</button>`).join('');$(id).onclick=e=>{const v=e.target.dataset.v;if(v){S[key]=key==='diff'?+v:v;segUI();net({t:'room'})}}};
+const segUI=()=>{for(const[i,k]of[['diffs','diff'],['cats','cat'],['peeks','peek']])document.querySelectorAll(`#${i} button`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===String(S[k])))};
+seg('diffs',DIFF,'diff');seg('cats',CATS.map(c=>[c,c]),'cat');seg('peeks',PEEKS,'peek');segUI();
+function room(){S.phase='room';scr('room');const on=S.mode==='online',h=!on||S.host;$('codeBox').hidden=!on;$('bCopy').hidden=!on||!S.host||S.up;$('opts').hidden=!h;$('bStart').hidden=!h;$('bStart').disabled=on&&!S.up;
+ $('code').textContent=S.code||'····';$('rStat').textContent=!on?'輪流畫，每人兩分鐘':S.up?(S.host?'對方到了，可以開始':'已連線，等房主開始'):S.host?(S.code?'等對方加入':'正在開房間…'):'正在找房間…'}
+$('bStart').onclick=()=>{S.own=$('tIn').value.split(/[、，,\n]/).map(t=>t.trim().slice(0,24)).filter(Boolean);$('tIn').value='';S.no=0;S.game++;auto();startRound()};
+$('bTurn').onclick=()=>{S.mode='turn';S.host=true;room()};
+$('bLeave').onclick=()=>{bye();S.mode='';S.phase='home';S.round=0;scr('home')};
+$('bCopy').onclick=async()=>{const u=location.href.split('#')[0]+'#'+S.code;try{if(navigator.share&&matchMedia('(pointer:coarse)').matches){await navigator.share({title:'一人一半',text:`來畫畫！房號 ${S.code}`,url:u})}else{await navigator.clipboard.writeText(u);toast('連結已複製')}}catch(e){if(e.name!=='AbortError')toast('把房號 '+S.code+' 告訴對方')}};
+
+/* ───────── 連線（PeerJS） ───────── */
+const PRE='yi-ren-yi-ban-v1-';let peer=null,conn=null,seen=0,retry=null,quit=false;
+let cid;try{cid=sessionStorage.getItem('half-cid')||Math.random().toString(36).slice(2);sessionStorage.setItem('half-cid',cid)}catch{cid=Math.random().toString(36).slice(2)}
+function net(m){if(S.mode==='online'&&conn&&conn.open)try{conn.send(m)}catch{}}
+const lib=()=>window.Peer?Promise.resolve():['https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js'].reduce((p,u)=>p.catch(()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.append(s)})),Promise.reject());
+function noNet(){if(window.claude||!window.RTCPeerConnection){info('兩支手機連線要用網頁版','這個預覽頁不允許裝置互相連線。把 draw.html 放到 GitHub Pages 後，從那個網址打開就能開房間。現在可以先用「同一台裝置輪流畫」試玩。');return true}return false}
+function bye(){quit=true;clearTimeout(retry);net({t:'bye'});const p=peer;peer=null;conn=null;S.up=false;S.code='';$('off').hidden=true;setTimeout(()=>p&&p.destroy(),200)}
+function setUp(v){S.up=v;$('off').hidden=v||quit||S.phase==='room';if(S.phase==='room')room()}
+async function host(){if(noNet())return;quit=false;S.mode='online';S.host=true;S.code='';S.round=0;room();try{await lib()}catch{bye();scr('home');return toast('載入連線元件失敗，請檢查網路')}open()}
+function open(){const code=String(1000+Math.random()*9000|0),p=peer=new Peer(PRE+code);
+ p.on('open',()=>{if(p!==peer)return;S.code=code;if(S.phase==='room')room()});
+ p.on('connection',c=>{c.on('data',m=>{if(m.t==='hello'){if(conn&&conn!==c&&conn.open&&Date.now()-seen<8000&&m.cid!==S.gid){c.send({t:'full'});setTimeout(()=>c.close(),500);return}
+    const old=conn;conn=c;S.gid=m.cid;if(old&&old!==c)old.close();seen=Date.now();setUp(true);sync();if(S.phase==='room')note(660,0,.5);return}
+   if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false)}})});
+ p.on('disconnected',()=>setTimeout(()=>{if(p===peer&&!p.destroyed&&p.disconnected)p.reconnect()},1500));
+ p.on('error',e=>{if(p!==peer)return;if(e.type==='unavailable-id'&&!S.code){p.destroy();open()}else if(!S.code){bye();scr('home');toast('開房間失敗，請檢查網路再試一次')}})}
+async function join(code){if(noNet())return;quit=false;S.mode='online';S.host=false;S.code=code;S.round=0;room();try{await lib()}catch{bye();scr('home');return toast('載入連線元件失敗，請檢查網路')}dial(0)}
+function dial(n){if(quit)return;clearTimeout(retry);const again=()=>{clearTimeout(retry);if(!quit)retry=setTimeout(()=>dial(n+1),1500)};
+ if(peer)peer.destroy();conn=null;const p=peer=new Peer();let ok=false;
+ const to=setTimeout(()=>{if(p===peer&&!ok)fail()},12000);
+ const fail=()=>{clearTimeout(to);if(p!==peer||quit)return;if(!S.joined&&n>=2){bye();S.phase='home';scr('home');info('找不到房間','請確認房號，並請對方停在房間畫面。如果房號沒錯還是連不上，兩個人都改用 Wi-Fi 再試一次。')}else again()};
+ p.on('open',()=>{if(p!==peer)return;const c=p.connect(PRE+S.code,{reliable:true});
+  c.on('open',()=>{if(p!==peer)return;ok=true;clearTimeout(to);conn=c;S.joined=true;seen=Date.now();c.send({t:'hello',cid});setUp(true)});
+  c.on('data',m=>{if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false);again()}})});
+ p.on('error',()=>{if(!ok)fail()})}
+setInterval(()=>{if(S.mode!=='online'||!conn)return;net({t:'ping'});if(Date.now()-seen>9000){const c=conn;conn=null;setUp(false);try{c.close()}catch{}if(!S.host)dial(0)}},2000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){seen=Math.max(seen,Date.now()-4000);if(S.phase==='draw')awake()}});
+
+function sync(){const n=Date.now();if(S.phase==='draw'||S.phase==='show'){penUp();net({t:'sync',no:S.no,ph:S.phase,round:S.round,topic:S.topic,side:other(),peek:S.peek,wait:S.begin-n,left:S.end-n,done:S.done[S.side],l:[ser(0),ser(1)]})}}
+function recv(m){const o=other();switch(m.t){
+ case's':L[o].begin(m.o);break;case'p':L[o].add(m.p);break;case'e':L[o].end();break;
+ case'k':if(['undo','redo','clear'].includes(m.k))L[o][m.k]();break;
+ case'done':S.done[o]=m.v;if(S.done[0]&&S.done[1])finish();else if(m.v)toast('對方畫好了');break;
+ case'start':S.no=m.no;S.round=m.round;S.topic=m.topic;S.side=m.side;S.peek=m.peek;L.forEach(l=>l.clear());enter(4000,ROUND);break;
+ case'final':if(m.round!==S.round)break;L[o].set(m.l);S.fin[o]=1;if(S.phase==='draw'&&S.fin[S.side])reveal();else if(S.phase==='show')shot();break;
+ case'strokes':if(m.round!==S.round)break;L[o].set(m.l);if(S.phase==='show')shot();break;
+ case'rate':S.rate[o]=m.n;if(S.phase==='show')rateUI();break;
+ case'sync':{S.no=m.no;const same=S.round===m.round&&(S.phase==='draw'||S.phase==='show');S.round=m.round;S.topic=m.topic;S.peek=m.peek;S.side=m.side;const h=other();L[h].set(m.l[h]);
+  if(same)net({t:'strokes',round:S.round,l:ser(S.side)});else L[S.side].set(m.l[S.side]);
+  if(m.ph==='draw'){if(!same)enter(Math.max(0,m.wait),m.wait>0?ROUND:m.left);S.done[h]=m.done}else if(S.phase!=='show')reveal();else shot();break}
+ case'hold':hold();break;
+ case'full':bye();S.phase='home';scr('home');info('房間滿了','這個房間已經有兩個人在玩了。');break;
+ case'bye':if(S.host){conn=null;setUp(false);if(S.phase!=='room')toast('對方離開了')}else{bye();S.phase='home';scr('home');toast('房主離開了')}break;
+}}
+$('bHost').onclick=()=>{if(!window.claude)auto();host()};$('bJoin').onclick=()=>{if(noNet())return;$('join').hidden=false;$('jIn').value='';$('jIn').focus()};
+$('jX').onclick=()=>$('join').hidden=true;
+$('jForm').onsubmit=e=>{e.preventDefault();const c=$('jIn').value.trim();if(!/^\d{4}$/.test(c))return toast('房號是四位數字');$('join').hidden=true;S.joined=false;auto();join(c)};
+
+/* ───────── 首頁海報：用遊戲自己的畫筆畫 ───────── */
+{const P=[new Layer(.8),new Layer(.8)];P.forEach((l,i)=>{l.el.style.width='50%';l.el.style.left=i*50+'%';$('poster').append(l.el)});
+ const sp=(a,cl)=>{const q=[],n=a.length;for(let i=0;i<n-1;i++){const g=k=>a[clamp(k,0,n-1)],[A,B,C,D]=[g(i-1),g(i),g(i+1),g(i+2)],N=Math.max(2,Math.hypot(C[0]-B[0],C[1]-B[1])/9|0);for(let j=0;j<N;j++){const t=j/N,f=k=>.5*(2*B[k]+(C[k]-A[k])*t+(2*A[k]-5*B[k]+4*C[k]-D[k])*t*t+(3*B[k]-A[k]-3*C[k]+D[k])*t*t*t);q.push([f(0),f(1)])}}q.push(a[n-1]);return q};
+ const circ=(x,y,r,e=1)=>Array.from({length:26},(_,i)=>[x+Math.cos(i/24*6.283)*r*e,y+Math.sin(i/24*6.283)*r]);
+ const mk=(i,b,c,w,a,raw)=>({b,c,w,s:i*99+w,p:(raw?a:sp(a)).flatMap(([d,y])=>[Math.round(i?d:W-d),Math.round(y)])});
+ const head=[[0,262],[80,252],[150,225],[200,130],[262,62],[318,160],[350,290],[385,420],[368,550],[290,650],[160,702],[0,712]],body=[[190,700],[280,770],[340,880],[360,1000]],mouth=[[0,572],[22,612],[75,618],[112,585]],wh=[[[215,535],[340,505],[500,500]],[[220,570],[350,575],[505,600]]],tail=[[365,960],[480,930],[560,820],[530,700],[590,630],[650,680]];
+ const zig=[[40,300],[300,330],[40,370],[340,400],[40,450],[350,480],[40,520],[340,560],[30,600],[280,620],[20,660]];
+ const A=[mk(0,'water','#e3ab4a',95,zig),mk(0,'water','#c9713f',90,[[40,760],[250,800],[40,860],[300,900],[40,960],[320,985]]),mk(0,'crayon','g1',34,head),mk(0,'crayon','g1',30,body),mk(0,'crayon','g4',34,tail),mk(0,'pen','#2e241c',96,[[165,432],[166,432]],1),mk(0,'pen','#ffffff',30,[[188,408],[189,408]],1),mk(0,'crayon','#ff4f93',26,[[0,540],[28,526],[0,548]],1),mk(0,'crayon','#2e241c',12,mouth),...wh.map(a=>mk(0,'crayon','#2e241c',8,a)),mk(0,'star','g3',34,[[520,120],[440,220],[560,330],[640,250]])];
+ const B=[mk(1,'water','#a3a878',70,[[300,200],[330,420],[300,600],[180,660]]),mk(1,'ink','#2e241c',24,head),mk(1,'ink','#2e241c',22,body),mk(1,'ink','#2e241c',26,tail),mk(1,'pen','#2e241c',8,circ(165,432,50),1),mk(1,'ink','#2e241c',30,[[165,396],[165,468]]),mk(1,'pen','#2e241c',9,[[0,526],[34,524],[0,560]],1),mk(1,'pen','#2e241c',8,mouth),...wh.map(a=>mk(1,'pen','#2e241c',4,a)),...[0,1,2].map(k=>mk(1,'ink','#2e241c',22,[[372-k*6,360+k*62],[310,372+k*58],[262+k*8,360+k*62]])),...[0,1,2,3,4,5,6,7].map(k=>mk(1,'pencil','#2e241c',8,[[40+k*34,800+k*10],[70+k*32,980]])),mk(1,'pencil','#a9573a',10,circ(590,180,74),1),mk(1,'pencil','#a9573a',10,circ(622,160,60),1),mk(1,'spray','#c9713f',22,[[430,110],[470,300],[640,360]])];
+ if(matchMedia('(prefers-reduced-motion:reduce)').matches){P[0].set(A);P[1].set(B)}else replay(P,[A,B],3200)}
+ui();icons();
+const h=location.hash.slice(1);if(/^\d{4}$/.test(h)&&!window.claude){$('join').hidden=false;$('jIn').value=h}
+}
+</script>
+</body>
+</html>
