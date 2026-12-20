@@ -209,26 +209,29 @@ svg{display:block}
 const $=i=>document.getElementById(i), W=750,H=1000,K=1.2,ROUND=120000,PICS=5,SHOW=15000,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* ───────── 題目 ───────── */
-const TOPICS={
- 卡通人物:[['哆啦A夢','皮卡丘','Hello Kitty','海綿寶寶','小小兵','派大星','史努比','米老鼠','小熊維尼','蠟筆小新','角落生物','龍貓'],
-  ['櫻桃小丸子','大雄','柯南','馬力歐','佩佩豬','美樂蒂','大耳狗','布丁狗','卡比','傑尼龜','湯姆貓','唐老鴨'],
-  ['魯夫','孫悟空','炭治郎','美少女戰士','艾莎公主','蜘蛛人','鋼鐵人','無臉男','巴斯光年','庫洛米','胖虎','史瑞克']],
- 生活用品:[['雨傘','馬克杯','眼鏡','牙刷','時鐘','襪子','剪刀','檯燈','枕頭','鑰匙','手機','衛生紙'],
-  ['後背包','電風扇','吹風機','冰箱','洗衣機','電鍋','耳機','行李箱','帆布鞋','澆花器','馬桶','鬧鐘'],
-  ['腳踏車','縫紉機','咖啡機','機車','鋼琴','化妝包打開的樣子','堆滿東西的書桌','娃娃機','工具箱','吸塵器','打開的衣櫃','相機']],
- 食物:[['漢堡','荷包蛋','冰淇淋','西瓜','珍珠奶茶','甜甜圈','香蕉','披薩','草莓','飯糰','棒棒糖','鳳梨'],
-  ['生日蛋糕','拉麵','壽司','薯條','聖代','小籠包','鬆餅','熱狗堡','刨冰','火雞','三明治','糖葫蘆'],
-  ['一鍋火鍋','排骨便當','早餐店的一餐','下午茶三層架','夜市小吃攤','年夜飯','水果籃','燒肉烤盤','日式定食','糖果罐']],
- 動物:[['貓','兔子','企鵝','小雞','烏龜','熊貓','魚','豬','蝴蝶','青蛙','大象','瓢蟲'],
-  ['柴犬','貓頭鷹','獅子','章魚','長頸鹿','無尾熊','狐狸','綿羊','螃蟹','水豚','鯨魚','乳牛'],
-  ['孔雀','恐龍','斑馬','龍','獨角獸','變色龍','鱷魚','老虎','海馬','刺蝟一家','抱著小孩的袋鼠','駱駝']],
- 情境:[['下雨天撐傘','吹生日蠟燭','睡過頭','堆雪人','看電影吃爆米花','幫狗洗澡','躺在沙發上滑手機','放風箏','在海邊玩沙','刷牙'],
-  ['趕不上公車','煮飯燒焦了','第一次約會','露營烤棉花糖','逛夜市','貓打翻花瓶','在家追劇','騎機車淋雨','泡溫泉','拆聖誕禮物'],
-  ['加班到半夜','搬家的那一天','擠滿人的捷運','全家一起吃年夜飯','在遊樂園坐雲霄飛車','大掃除','婚禮現場','機場趕飛機','週年慶搶購','演唱會現場']]};
+const TOPICS={"卡通人物": [["拉拉熊", "蛋黃哥", "喜羊羊", "灰太狼", "天線寶寶", "麵包超人", "細菌人", "加菲貓", "粉紅豹", "波力", "朵拉", "湯瑪士小火車", "米菲兔", "酷企鵝", "帕恰狗", "哥吉拉", "小火龍", "伊布", "卡娜赫拉的兔子", "吉伊卡哇", "小八貓", "烏薩奇", "憤怒鳥"], ["妙蛙種子", "胖丁", "卡比獸", "耿鬼", "喵喵", "可達鴨", "路易吉", "碧姬公主", "庫巴", "耀西", "音速小子", "靜香", "小夫", "哆啦美", "章魚哥", "蟹老闆", "珊迪", "高飛狗", "黛西", "布魯托", "奇奇蒂蒂", "崔弟", "兔巴哥", "傑利鼠", "阿拉蕾", "小魔女琪琪", "波妞", "風間", "妮妮"], ["索隆", "喬巴", "香吉士", "鳴人", "佐助", "卡卡西", "禰豆子", "善逸", "伊之助", "怪盜基德", "毛利小五郎", "貝吉塔", "弗利札", "蝙蝠俠", "超人", "綠巨人浩克", "美國隊長", "小丑女", "胡迪", "雪寶", "史迪奇", "大眼仔", "毛怪", "小美人魚", "白雪公主", "阿拉丁神燈精靈", "五條悟", "安妮亞", "初音未來"]],
+ "生活用品": [["梳子", "毛巾", "肥皂", "碗筷", "湯匙", "盤子", "垃圾桶", "燈泡", "鉛筆", "橡皮擦", "尺", "書本", "帽子", "手套", "圍巾", "口罩", "電池", "遙控器", "滑鼠", "水壺", "拖鞋", "蠟燭", "口紅", "鏡子", "戒指", "衣架", "掃把", "牙膏", "扇子", "棉被"], ["筆電", "微波爐", "烤麵包機", "平底鍋", "高跟鞋", "西裝外套", "洋裝", "牛仔褲", "手錶", "望遠鏡", "指甲剪", "膠帶台", "釘書機", "計算機", "筆筒", "香水瓶", "沐浴乳", "蓮蓬頭", "浴缸", "沙發", "搖椅", "雙人床", "書櫃", "花瓶", "盆栽", "捕蚊燈", "延長線", "行動電源", "藍牙喇叭", "保溫瓶", "購物袋", "郵筒"], ["打字機", "留聲機", "吊燈", "冷氣機", "掃地機器人", "印表機", "自動販賣機", "紅綠燈", "電話亭", "露營帳篷", "嬰兒車", "購物推車", "輪椅", "滑板車", "電動車", "消防栓", "電梯按鈕面板", "打開的冰箱內部", "裝滿的洗碗槽", "梳妝台", "工作安全帽和工具腰帶", "一整串鑰匙圈", "拍立得和照片", "滿滿的藥櫃", "魚缸", "音樂盒", "壁爐", "落地鐘"]],
+ "食物": [["蘋果", "葡萄", "櫻桃", "檸檬", "橘子", "紅蘿蔔", "玉米", "茄子", "蘑菇", "番茄", "花椰菜", "青椒", "吐司", "饅頭", "餅乾", "棉花糖", "布丁", "果凍", "糖果", "巧克力", "爆米花", "茶葉蛋", "雞腿", "水煮蛋", "冰棒", "可頌", "貝果", "銅鑼燒"], ["馬卡龍", "杯子蛋糕", "草莓蛋糕捲", "蛋塔", "雞蛋糕", "車輪餅", "蔥油餅", "大腸包小腸", "鹽酥雞", "臭豆腐", "滷肉飯", "水餃", "鍋貼", "蚵仔煎", "肉圓", "粽子", "月餅", "芋圓豆花", "芒果冰", "章魚燒", "大阪燒", "咖哩飯", "蛋包飯", "義大利麵", "玉米濃湯", "墨西哥捲餅", "串燒", "關東煮", "炸蝦", "烤玉米", "木瓜牛奶", "抹茶拿鐵"], ["龍蝦大餐", "生魚片船", "韓式烤肉桌", "港式飲茶蒸籠", "飯店自助吧", "牛排套餐", "韓式拌飯", "海鮮燉飯", "石頭火鍋", "麻辣鴨血鍋", "三層結婚蛋糕", "薑餅屋", "巧克力噴泉", "雞尾酒和小點心", "聖誕大餐", "野餐籃", "麵包店的櫥窗", "冰淇淋店的展示櫃", "路邊鹹酥雞攤", "手搖飲料店", "牛肉麵和小菜", "拼盤壽司桶", "爆漿起司漢堡拆解圖", "夏威夷披薩外送盒", "疊滿的蝦塔"]],
+ "動物": [["狗", "鴨子", "老鼠", "牛", "羊", "蛇", "蝸牛", "螞蟻", "蜜蜂", "蜘蛛", "毛毛蟲", "海星", "水母", "海豚", "鯊魚", "小鳥", "金魚", "蝙蝠", "蝌蚪", "鵝", "北極熊", "蜻蜓", "天鵝", "倉鼠"], ["松鼠", "刺蝟", "浣熊", "河馬", "犀牛", "紅鶴", "鸚鵡", "啄木鳥", "公雞", "馬", "驢子", "山羊", "袋鼠", "海豹", "海獅", "水獺", "龍蝦", "河豚", "魷魚", "寄居蟹", "食蟻獸", "樹懶", "柯基", "臘腸狗", "貴賓狗", "暹羅貓", "折耳貓", "黃金獵犬", "法國鬥牛犬", "台灣黑熊", "獨角仙", "螳螂"], ["麒麟", "鳳凰", "九尾狐", "飛馬", "三頭犬", "石虎", "黑面琵鷺", "藍鵲", "穿山甲", "雪豹", "狼在月下嚎叫", "禿鷹", "鴕鳥賽跑", "大猩猩", "狐獴站崗", "鯨鯊", "魟魚", "獅子魚", "蠍子", "蜥蜴", "暴龍", "三角龍", "翼手龍", "長毛象", "北極狐", "母鴨帶小鴨", "猴子撈月", "兩隻打架的公雞", "在睡覺的貓咪一家", "貓追老鼠"]],
+ "情境": [["釣魚", "跳繩", "溜滑梯", "盪鞦韆", "打哈欠", "洗頭", "吃西瓜", "曬衣服", "抱著枕頭睡覺", "打噴嚏", "遛狗", "自拍", "踢足球", "打籃球", "游泳", "澆花", "掃地", "按電鈴", "剪頭髮", "看書", "唱生日歌", "數綿羊", "戴耳機聽音樂", "吃拉麵燙到嘴", "打蚊子"], ["踩到狗大便", "錢包掉了", "雨傘被風吹翻", "手機掉進馬桶", "夾娃娃差一點", "坐公車睡過站", "冰淇淋掉到地上", "忘記帶鑰匙", "吃辣到噴火", "半夜偷吃宵夜", "洗衣服染色", "健身舉啞鈴", "在圖書館睡著", "泡腳看電視", "剛洗完澡吹頭髮", "烤焦的餅乾", "跟貓搶沙發", "第一次學騎腳踏車", "減肥量體重", "停電點蠟燭", "去海邊衝浪", "開車塞車", "在家自己剪瀏海", "排隊買早餐", "收到包裹", "貓睡在鍵盤上", "打電動輸了", "看恐怖片躲在棉被裡", "在草地上野餐", "坐摩天輪"], ["畢業典禮丟帽子", "求婚被狗打斷", "在山頂看日出", "熱氣球升空", "跨年看煙火", "中秋節全家烤肉", "元宵節提燈籠", "端午節划龍舟", "小朋友的生日派對", "醫院打針大哭", "動物園企鵝區", "水上樂園", "滑雪摔倒", "潛水看到海龜", "鬼屋嚇到腿軟", "選舉造勢", "菜市場殺價", "早上擠電梯", "辦公室下午訂飲料", "KTV飆歌", "理髮店大翻車", "颱風天的街道", "地震時躲在桌下", "流星雨許願", "夜晚的加油站便利商店", "太空人登陸月球", "中樂透的瞬間", "相親超尷尬", "馬拉松衝過終點", "老師突然抽考"]]};
+/* 題庫用完之後，用「狀態＋主角」組出新題目，照樣不重複 */
+const MAKE={
+ 卡通人物:[['戴墨鏡的','睡著的','在哭的','穿西裝的','變胖的','變成老人的','穿泳衣的','很生氣的','當廚師的','戴聖誕帽的','剛睡醒的','在打掃的','騎馬的','吃便當的'],()=>TOPICS.卡通人物[S.diff]],
+ 生活用品:[['長出手腳的','在睡覺的','很生氣的','戴帽子的','壞掉的','超級巨大的','在跳舞的','長翅膀的','綁蝴蝶結的','感冒的','談戀愛的','開滿花的'],()=>TOPICS.生活用品[S.diff]],
+ 食物:[['有笑臉的','在哭的','在做運動的','戴皇冠的','被咬一口的','長翅膀的','在曬太陽的','穿衣服的','超級巨大的','在打架的','在睡覺的','變成房子的'],()=>TOPICS.食物[S.diff]],
+ 動物:[['戴草帽的','在刷牙的','在滑手機的','撐雨傘的','彈吉他的','當警察的','在煮飯的','背書包的','穿雨衣的','在打電動的','開車的','在健身的','喝咖啡的','剛洗完澡的'],()=>TOPICS.動物[S.diff]],
+ 情境:[['狗狗在','貓咪在','熊熊在','外星人在','機器人在','阿嬤在','忍者在','企鵝在','恐龍在','國王在'],()=>['烤肉','排隊','趕捷運','學開車','洗碗','買菜','上班打卡','搬沙發','看牙醫','拍證件照','坐飛機','打麻將','拔蘿蔔','蓋房子','做瑜珈','寫功課','抓娃娃','騎駱駝','放鞭炮','吃自助餐']]};
 const DIFF=[[0,"簡單"],[1,"普通"],[2,"挑戰"]];
 const CATS=['全部',...Object.keys(TOPICS)], PEEKS=[['seam','只看接縫'],['none','完全保密'],['open','看得到']];
-const used=new Set();
-function pick(cat){if(cat==='全部'){const k=Object.keys(TOPICS);cat=k[Math.random()*k.length|0]}const all=TOPICS[cat][S.diff];let a=all.filter(t=>!used.has(t));if(!a.length){all.forEach(t=>used.delete(t));a=all}const t=a[Math.random()*a.length|0];used.add(t);return t}
+/* 出過的題目記在手機裡，連線時兩支手機的紀錄會合併 */
+const used=new Set();try{JSON.parse(localStorage.getItem('half-used')||'[]').forEach(t=>used.add(t))}catch{}
+const mark=ts=>{ts.forEach(t=>typeof t==='string'&&t.length<40&&used.add(t));try{localStorage.setItem('half-used',JSON.stringify([...used]))}catch{}};
+function pick(cat){const fresh=k=>TOPICS[k][S.diff].filter(t=>!used.has(t)),ks=cat==='全部'?Object.keys(TOPICS):[cat],has=ks.filter(k=>fresh(k).length);
+ const one=a=>a[Math.random()*a.length|0];let a=[];
+ if(has.length)a=fresh(one(has));
+ else for(const k of ks)for(const h of MAKE[k][0])for(const n of MAKE[k][1]()){const t=h+n;if(!used.has(t))a.push(t)}
+ if(!a.length)for(const x of Object.keys(TOPICS))for(const l of TOPICS[x])for(const t of l)for(const h of MAKE[x][0])if(!used.has(h+t))a.push(h+t);
+ const t=a.length?one(a):one(TOPICS[ks[0]][S.diff]);mark([t]);return t}
 
 /* ───────── 畫筆引擎：同樣的點和種子，兩邊畫出來一樣 ───────── */
 const tri=t=>{t=((t%2)+2)%2;return t<1?t:2-t};
@@ -455,13 +458,13 @@ async function relJoin(code){if(rel)return;const r=rel={cls:[],via:new Map()};tr
  const me=cid+Math.random().toString(36).slice(2,7),hi=()=>r.won||r.cls.forEach(c=>c.ready&&c.publish(TOP+code+'/h',JSON.stringify({f:me,a:'hi'})));
  brokers(r,TOP+code+'/g/'+me,(cl,e)=>{if(e.a==='ok'){if(r.won||conn)return;r.won=new Via(cl,TOP+code+'/h',me);r.via.set(me,r.won);clearInterval(r.iv);clearTimeout(retry);const p=peer;peer=null;if(p)p.destroy();use(r.won);return}
   if(e.q&&r.won&&r.won.cl===cl)r.won.take(e)},hi);r.iv=setInterval(hi,1500)}
-function use(c){conn=c;S.joined=true;seen=Date.now();c.on('data',m=>{if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false);if(!quit){clearTimeout(retry);retry=setTimeout(()=>dial(0),800)}}});c.send({t:'hello',cid});setUp(true)}
+function use(c){conn=c;S.joined=true;seen=Date.now();c.on('data',m=>{if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false);if(!quit){clearTimeout(retry);retry=setTimeout(()=>dial(0),800)}}});c.send({t:'hello',cid,used:[...used]});setUp(true)}
 function noNet(){if(window.claude||!window.RTCPeerConnection){info('兩支手機連線要用網頁版','這個預覽頁不允許裝置互相連線。把 draw.html 放到 GitHub Pages 後，從那個網址打開就能開房間。現在可以先用「同一台裝置輪流畫」試玩。');return true}return false}
 function bye(){quit=true;clearTimeout(retry);net({t:'bye'});const p=peer;peer=null;conn=null;S.up=false;S.code='';$('off').hidden=true;setTimeout(()=>p&&p.destroy(),200);relStop()}
 function setUp(v){S.up=v;$('off').hidden=v||quit||S.phase==='room';if(S.phase==='room')room()}
 async function host(){if(noNet())return;quit=false;S.mode='online';S.host=true;S.code='';S.round=0;room();try{await lib()}catch{}open()}
 function accept(c){c.on('data',m=>{if(m.t==='hello'){if(conn&&conn!==c&&conn.open&&Date.now()-seen<8000&&m.cid!==S.gid){c.send({t:'full'});setTimeout(()=>c.close(),500);return}
-   const old=conn;conn=c;S.gid=m.cid;if(old&&old!==c)old.close();seen=Date.now();setUp(true);sync();if(S.phase==='room')note(660,0,.5);return}
+   const old=conn;conn=c;S.gid=m.cid;if(Array.isArray(m.used))mark(m.used);net({t:'used',l:[...used]});if(old&&old!==c)old.close();seen=Date.now();setUp(true);sync();if(S.phase==='room')note(660,0,.5);return}
   if(c===conn){seen=Date.now();recv(m)}});c.on('close',()=>{if(c===conn){conn=null;setUp(false)}})}
 function open(keep){const code=keep||String(1000+Math.random()*9000|0),show=()=>{if(!S.code&&!quit){S.code=code;if(S.phase==='room')room()}};
  if(!keep)relHost(code);if(!window.Peer){setTimeout(()=>{if(rel&&rel.up)show();else if(!S.code&&!quit){bye();scr('home');toast('開房間失敗，請檢查網路再試一次')}},5000);return}
@@ -492,13 +495,14 @@ function recv(m){const o=other();switch(m.t){
  case's':L[o].begin(m.o);break;case'p':L[o].add(m.p);break;case'e':L[o].end();break;
  case'k':if(['undo','redo','clear'].includes(m.k))L[o][m.k]();break;
  case'done':S.done[o]=m.v;if(S.done[0]&&S.done[1])finish();else if(m.v)toast('對方畫好了');break;
- case'start':S.no=m.no;S.round=m.round;S.topic=m.topic;S.side=m.side;S.peek=m.peek;L.forEach(l=>l.clear());enter(4000,ROUND);break;
+ case'start':mark([m.topic]);S.no=m.no;S.round=m.round;S.topic=m.topic;S.side=m.side;S.peek=m.peek;L.forEach(l=>l.clear());enter(4000,ROUND);break;
  case'final':if(m.round!==S.round)break;L[o].set(m.l);S.fin[o]=1;if(S.phase==='draw'&&S.fin[S.side])reveal();else if(S.phase==='show')shot();break;
  case'strokes':if(m.round!==S.round)break;L[o].set(m.l);if(S.phase==='show')shot();break;
  case'rate':S.rate[o]=m.n;if(S.phase==='show')rateUI();break;
  case'sync':{S.no=m.no;const same=S.round===m.round&&(S.phase==='draw'||S.phase==='show');S.round=m.round;S.topic=m.topic;S.peek=m.peek;S.side=m.side;const h=other();L[h].set(m.l[h]);
   if(same)net({t:'strokes',round:S.round,l:ser(S.side)});else L[S.side].set(m.l[S.side]);
   if(m.ph==='draw'){if(!same)enter(Math.max(0,m.wait),m.wait>0?ROUND:m.left);S.done[h]=m.done}else if(S.phase!=='show')reveal();else shot();break}
+ case'used':if(Array.isArray(m.l))mark(m.l);break;
  case'hold':hold();break;
  case'full':bye();S.phase='home';scr('home');info('房間滿了','這個房間已經有兩個人在玩了。');break;
  case'bye':if(S.host){conn=null;setUp(false);if(S.phase!=='room')toast('對方離開了')}else{bye();S.phase='home';scr('home');toast('房主離開了')}break;
